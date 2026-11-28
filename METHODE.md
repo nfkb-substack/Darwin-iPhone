@@ -43,7 +43,7 @@ exclut `*.ndjson`, `*.mp3` et `essai/`.
 - `site/index.html` : toute l'application (HTML, CSS, JS, ~38 Ko).
 - `site/sw.js` : service worker. La réserve répond d'abord (la page s'ouvre sans réseau, même si la connexion
   Vercel a expiré), une copie fraîche est demandée en arrière-plan et sert à l'ouverture suivante.
-  **Après toute modification de `site/`, augmenter `VERSION`** (actuellement `darwin-iphone-12`, à répercuter dans `VERSION_PAGE` de `site/index.html`). Les appels `/api/`
+  **Après toute modification de `site/`, augmenter `VERSION`** (actuellement `darwin-iphone-13`, à répercuter dans `VERSION_PAGE` de `site/index.html`). Les appels `/api/`
   ne passent jamais par la réserve.
 - `site/catalogue.json` : 612 diffusions (n°, date, titre, première diffusion, lien Radio France, résumé de la fiche).
 - `site/api/ecoutees.js` + `_fusion.js`, `site/package.json` : service de l'historique d'écoute (voir plus bas).
@@ -89,6 +89,14 @@ exclut `*.ndjson`, `*.mp3` et `essai/`.
 - **Temps de droite du lecteur** (`#dur`, version 11) : bouton ; un appui bascule entre la durée totale (« 1:23:45 ») et le temps restant
   (« −12:34 », en temps du fichier, indépendant de la vitesse). Choix retenu (`mem` clé `tpsRest`). Même chose sur le site privé
   (`.lec-t1`, `lecT1()`, clé `darwin-lec-restant`) via `outils/ajouter_restant_prive.py`.
+- **Bandeau et lecteur qui disparaissent (version 13, à confirmer sur iPhone)** : constaté le 28 novembre (captures) : en défilant, le bandeau (`header.barre`)
+  et le lecteur (`#lecteur`), tous deux `position: sticky`, disparaissaient par moments alors que l'audio jouait. Non reproduit hors iPhone (WebKit
+  n'est pas installé dans l'environnement d'essai, Chromium seul). iOS 26 a plusieurs bogues WebKit connus sur les éléments collés (disparition ou
+  décalage au défilement, voir bugs.webkit.org 298709 et 297779). Deux parades : (1) `transform: translateZ(0)` sur les deux éléments (calque propre) ;
+  (2) le défilement automatique vers la phrase lue n'utilise plus `scrollIntoView({behavior: "smooth"})` mais `centrer()` (animation par `window.scrollTo`
+  à chaque image, 350 ms, interrompue par un geste), qui centre aussi la phrase dans la zone visible **sous** le lecteur (l'ancien centrage ignorait le
+  lecteur). Si cela se reproduit : noter ce qui se passait (lecture en cours, retour de veille, curseur, clavier) et la version affichée dans Fichiers ;
+  piste suivante : remplacer `sticky` par `fixed` avec un espace réservé.
 - **Curseur de position et texte** (version 12) : pendant qu'on glisse le curseur (`#curseur`, `dataset.tenu`), `majLecteur` surligne la phrase
   de la position du curseur (`Tv`) et fait défiler sans animation ; après tout déplacement dans l'audio (événement `seeked` : curseur,
   −15 s / +30 s, écran verrouillé, toucher d'une phrase), `forcerDefil` ramène la phrase à l'écran même en pause ou juste après un

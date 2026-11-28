@@ -40,7 +40,7 @@ const U = 'http://localhost:8769/', ok = [], dit = (nom, v) => { ok.push(!!v); c
   await P.evaluate(() => { window.scrollTo(0, 0); defilementManuel = Date.now(); document.querySelectorAll('#st p.ici').forEach(p => p.classList.remove('ici')); EN_COURS.ligne = 3; });
   dit('état périmé fabriqué (aucun surlignement, ligne 3 mémorisée)', await ici() === -1);
   await P.click('#jouer'); await P.waitForTimeout(1200);
-  const vu = await P.evaluate(() => { const p = document.querySelector('#st p.ici'); if (!p) return null; const r = p.getBoundingClientRect(); return {i: +p.dataset.i, dans: r.bottom > 0 && r.top < innerHeight}; });
+  const vu = await P.evaluate(() => { const p = document.querySelector('#st p.ici'); if (!p) return null; const r = p.getBoundingClientRect(), bas = document.querySelector('#lecteur').getBoundingClientRect().bottom; return {i: +p.dataset.i, dans: r.bottom > bas && r.top < innerHeight}; });
   dit('reprise : la phrase lue (25) est surlignée et ramenée à l\'écran', vu && vu.i >= 25 && vu.i <= 26 && vu.dans);
   // 5. retour au premier plan : surlignement recalé sans événement audio
   await P.evaluate(() => document.querySelector('#audio').pause());
@@ -50,7 +50,7 @@ const U = 'http://localhost:8769/', ok = [], dit = (nom, v) => { ok.push(!!v); c
   dit('retour au premier plan : surlignement sur la phrase de la position réelle', Math.abs(await ici() - Math.floor(a)) <= 1);
   // 6. barre de navigation : le texte suit le curseur pendant le glissement et se recale au relâchement, même en pause et après un défilement à la main
   await P.evaluate(() => { document.querySelector('#audio').pause(); document.querySelector('#audio').currentTime = 25; }); await P.waitForTimeout(300);
-  const vue = () => P.evaluate(() => { const p = document.querySelector('#st p.ici'); if (!p) return null; const r = p.getBoundingClientRect(); return {i: +p.dataset.i, dans: r.bottom > 0 && r.top < innerHeight}; });
+  const vue = () => P.evaluate(() => { const p = document.querySelector('#st p.ici'); if (!p) return null; const r = p.getBoundingClientRect(), bas = document.querySelector('#lecteur').getBoundingClientRect().bottom; return {i: +p.dataset.i, dans: r.bottom > bas && r.top < innerHeight}; });
   const glisse = (v, ev) => P.evaluate(([v, ev]) => { const c = document.querySelector('#curseur'); c.value = v; c.dispatchEvent(new Event(ev)); }, [v, ev]);
   await P.evaluate(() => { window.scrollTo(0, 0); defilementManuel = Date.now(); });
   await glisse(5, 'input'); await P.waitForTimeout(250);
@@ -64,6 +64,10 @@ const U = 'http://localhost:8769/', ok = [], dit = (nom, v) => { ok.push(!!v); c
   await P.evaluate(() => { window.scrollTo(0, 0); defilementManuel = Date.now(); });
   await glisse(12, 'input'); await glisse(12, 'change'); await P.waitForTimeout(400); x = await vue();
   dit('relâchement après un défilement à la main : phrase 12 visible', x && x.i === 12 && x.dans);
+  { const g = await P.evaluate(() => { const p = document.querySelector('#st p.ici').getBoundingClientRect(), h = document.querySelector('header.barre').getBoundingClientRect(), l = document.querySelector('#lecteur').getBoundingClientRect();
+      return {milieu: (p.top + p.bottom) / 2, zone: (l.bottom + innerHeight) / 2, hautBandeau: Math.round(h.top), hautLecteur: Math.round(l.top), bas: Math.round(l.bottom)}; });
+    dit('phrase centrée dans la zone visible sous le lecteur (à 40 px près)', Math.abs(g.milieu - g.zone) < 40);
+    dit('bandeau et lecteur restent collés en haut après le défilement automatique', g.hautBandeau === 0 && g.hautLecteur === 56); }
   await P.evaluate(() => { window.scrollTo(0, 0); defilementManuel = Date.now(); });
   await P.click('#p30'); await P.waitForTimeout(1500); x = await vue();
   dit('bouton +30 s en pause : phrase 38-42 surlignée et visible', x && x.i >= 38 && x.dans);

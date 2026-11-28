@@ -27,7 +27,7 @@ const U = 'http://localhost:8769/', ok = [], dit = (nom, v) => { ok.push(!!v); c
   dit('mémoire locale : darwin-etiq1 écrit', await P.evaluate(() => { const o = JSON.parse(localStorage.getItem('darwin-etiq1')); return !!(o && o.prefere['313'] && o.difficile['313'] && o.qualite['313']); }));
   // 2. drapeau : un toucher dans le coin signale sans bouger l'audio
   await P.evaluate(() => { const a = document.querySelector('#audio'); a.currentTime = 5; a.pause(); });
-  await P.waitForTimeout(200); const t0 = await T();
+  await P.waitForTimeout(800); const t0 = await T();   // laisse finir le défilement automatique déclenché par le déplacement dans l'audio
   let k2 = await coin(12); await P.mouse.click(k2.x, k2.y); await P.waitForTimeout(250);
   dit('drapeau : phrase 12 signalée (classe err, état, instant mémorisé)', await P.evaluate(() => document.querySelector('#st p[data-i="12"]').classList.contains('err') && ETQ.err['313:12'] && ETQ.err['313:12'].d && ETQ.err['313:12'].t === 12));
   dit('drapeau : l\'audio n\'a pas bougé', Math.abs(await T() - t0) < 0.3);

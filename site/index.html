@@ -19,7 +19,7 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin:0; background:var(--fond); color:var(--texte); font: 16px/1.45 -apple-system, system-ui, sans-serif; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 button, input { font: inherit; color: inherit; }
 button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-header.barre { position: sticky; top: env(safe-area-inset-top); z-index: 5; background: var(--fond); border-bottom: 1px solid var(--trait); padding: 0 16px; height: 56px; display:flex; align-items:center; gap:10px; }
+header.barre { transform: translateZ(0); position: sticky; top: env(safe-area-inset-top); z-index: 5; background: var(--fond); border-bottom: 1px solid var(--trait); padding: 0 16px; height: 56px; display:flex; align-items:center; gap:10px; }
 header.barre h1 { font: 600 17px/1.2 Georgia, serif; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .btn { border: 1px solid var(--trait); background: var(--carte); border-radius: 10px; padding: 8px 12px; min-height: 40px; }
 .btn.plein { background: var(--accent); color: var(--fond); border-color: var(--accent); font-weight: 600; }
@@ -47,7 +47,7 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: v
 .message a, .message button.lien { color: inherit; font-weight: 600; }
 .info { background: var(--accent-fond); border-radius: 10px; padding: 12px; margin: 10px 0; }
 button.lien, a.lien { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; }
-#lecteur { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 4; background: var(--fond); border-bottom: 1px solid var(--trait); margin: 0 -16px; padding: 8px 16px 10px; }
+#lecteur { transform: translateZ(0); position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 4; background: var(--fond); border-bottom: 1px solid var(--trait); margin: 0 -16px; padding: 8px 16px 10px; }
 #lecteur .cmd { display:flex; align-items:center; justify-content: center; gap: 10px; }
 #lecteur .cmd .btn { min-width: 58px; min-height: 48px; font-variant-numeric: tabular-nums; }
 #lecteur .cmd .jouer { min-width: 76px; font-size: 20px; }
@@ -242,7 +242,7 @@ async function importer(fichiers) {
 }
 
 /* ---------- version de l'application ---------- */
-const VERSION_PAGE = 12;   // = numéro de VERSION dans sw.js
+const VERSION_PAGE = 13;   // = numéro de VERSION dans sw.js
 async function majApp() {   // dit pourquoi une mise à jour n'arrive pas (le plus souvent : connexion Vercel expirée)
   const etat = $("#verEtat"); etat.textContent = "Vérification…";
   if (navigator.onLine === false) { etat.textContent = "Pas de réseau."; return; }
@@ -434,7 +434,19 @@ if ("mediaSession" in navigator) {
   poser("seekbackward", e => sauter(-(e.seekOffset || 15))); poser("seekforward", e => sauter(e.seekOffset || 30));
   poser("seekto", e => { audio.currentTime = e.seekTime; });
 }
-let dernierEnreg = 0, defilementManuel = 0, forcerDefil = false;
+let dernierEnreg = 0, defilementManuel = 0, forcerDefil = false, animDefil = 0;
+// Amène une phrase au milieu de la zone visible SOUS le bandeau et le lecteur. Le défilement est animé par le script (window.scrollTo à chaque image)
+// et non par scrollIntoView({behavior: "smooth"}) : sur iOS le défilement fluide du navigateur pouvait faire disparaître le bandeau et le lecteur collés en haut.
+function centrer(p, instant) {
+  const b = document.querySelector("header.barre"), l = $("#lecteur"), haut = (b ? b.getBoundingClientRect().bottom : 0) + (l ? l.offsetHeight : 0);
+  const r = p.getBoundingClientRect(), cible = scrollY + r.top + r.height / 2 - (haut + innerHeight) / 2;
+  const but = Math.max(0, Math.min(cible, document.documentElement.scrollHeight - innerHeight)), dep = scrollY, d = but - dep;
+  cancelAnimationFrame(animDefil);
+  if (instant || Math.abs(d) > 3 * innerHeight || Math.abs(d) < 2) { scrollTo(0, but); return; }
+  const t0 = performance.now(), DUREE = 350;
+  const pas = t => { const k = Math.min(1, (t - t0) / DUREE); scrollTo(0, dep + d * (1 - Math.pow(1 - k, 3))); if (k < 1) animDefil = requestAnimationFrame(pas); };
+  animDefil = requestAnimationFrame(pas);
+}
 function majLecteur() {
   if (!EN_COURS) return;
   const T = audio.currentTime, z = $("#lecteur");
@@ -454,7 +466,7 @@ function majLecteur() {
   const anc = document.querySelector("#st p.ici"); if (anc) anc.classList.remove("ici");
   $("#musique").hidden = t != null;
   const p = i >= 0 && $("#st").children[i + 1];
-  if (p) { p.classList.add("ici"); if (tenu || forcerDefil || (Date.now() - defilementManuel > 6000 && !audio.paused)) p.scrollIntoView({block: "center", behavior: tenu ? "auto" : "smooth"}); }
+  if (p) { p.classList.add("ici"); if (tenu || forcerDefil || (Date.now() - defilementManuel > 6000 && !audio.paused)) centrer(p, tenu); }
 }
 ["timeupdate", "play", "pause", "loadedmetadata"].forEach(ev => audio.addEventListener(ev, majLecteur));
 // Après tout déplacement dans l'audio (curseur, −15 s / +30 s, écran verrouillé, toucher d'une phrase) : le texte revient à la phrase
@@ -467,8 +479,9 @@ audio.addEventListener("play", () => { defilementManuel = 0; recaler(); });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") recaler(); });
 addEventListener("pageshow", recaler);
 audio.addEventListener("ended", () => { if (EN_COURS) { mem.set("pos:" + EN_COURS.cle, 0); ecoPoser(EN_COURS.n, true); } });
+addEventListener("touchstart", () => cancelAnimationFrame(animDefil), {passive: true});   // un geste de l'utilisateur arrête l'animation
 addEventListener("touchmove", () => { defilementManuel = Date.now(); }, {passive: true});
-addEventListener("wheel", () => { defilementManuel = Date.now(); }, {passive: true});
+addEventListener("wheel", () => { cancelAnimationFrame(animDefil); defilementManuel = Date.now(); }, {passive: true});
 
 /* ---------- playlists ---------- */
 const dispo = it => a(it.n, it.k) ? it.k : a(it.n, it.k === "m" ? "o" : "m") ? (it.k === "m" ? "o" : "m") : null;   // version demandée, sinon l'autre
