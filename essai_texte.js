@@ -74,6 +74,19 @@ const U = 'http://localhost:8769/', ok = [], dit = (nom, v) => { ok.push(!!v); c
   await P.evaluate(() => { window.scrollTo(0, 0); defilementManuel = Date.now(); });
   await P.click('#m15'); await P.waitForTimeout(1500); x = await vue();
   dit('bouton −15 s : phrase visible', x && x.dans && Math.abs(x.i - (await T())) <= 1.5);
+  // 7. original avec une musique : pendant la musique le surlignement reste sur la dernière phrase dite avant elle
+  { const ph = Array.from({length: 20}, (_, i) => [i, 'Phrase ' + i + ' : un texte assez long pour occuper de la place à l\'écran.']);
+    const nd2 = JSON.stringify({n: 314, d: '2016-09-04', o: [[10, 5]], s: ph}) + '\n';   // musique de 5 s après 10 s de monologue : fichier original 10 s -> 15 s
+    await P.goto(U + '#fichiers'); await P.waitForSelector('#importer');
+    await P.setInputFiles('#choix', [{name: '314-original-2016-09-04-essai.mp3', mimeType: 'audio/wav', buffer: wav(25)}, {name: 'sous-titres-essai2.ndjson', mimeType: 'application/x-ndjson', buffer: Buffer.from(nd2)}]);
+    await P.waitForSelector('.info');
+    await P.goto(U + '#e314'); await P.waitForSelector('#st p[data-i="5"]'); await P.waitForFunction(() => document.querySelector('#audio').readyState >= 1);
+    const va = async t => { await P.evaluate(t => { document.querySelector('#audio').pause(); document.querySelector('#audio').currentTime = t; }, t); await P.waitForTimeout(500); };
+    const mus = () => P.evaluate(() => !document.querySelector('#musique').hidden);
+    await va(5);  dit('original, avant la musique : phrase 5, pas de « ♪ musique »', await ici() === 5 && !await mus());
+    await va(12); dit('pendant la musique : le surlignement reste sur la phrase 9 et « ♪ musique » s\'affiche', await ici() === 9 && await mus());
+    await va(14.5); dit('fin de la musique : toujours la phrase 9', await ici() === 9 && await mus());
+    await va(16); dit('après la musique : phrase 11, « ♪ musique » masqué', await ici() === 11 && !await mus()); }
   console.log(errs.length ? errs : 'aucune erreur de page'); await b.close(); srv.close();
   if (ok.includes(false) || errs.length) process.exit(1);
 })().catch(e => { console.error(e); process.exit(1); });

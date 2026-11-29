@@ -242,7 +242,7 @@ async function importer(fichiers) {
 }
 
 /* ---------- version de l'application ---------- */
-const VERSION_PAGE = 13;   // = numéro de VERSION dans sw.js
+const VERSION_PAGE = 14;   // = numéro de VERSION dans sw.js
 async function majApp() {   // dit pourquoi une mise à jour n'arrive pas (le plus souvent : connexion Vercel expirée)
   const etat = $("#verEtat"); etat.textContent = "Vérification…";
   if (navigator.onLine === false) { etat.textContent = "Pas de réseau."; return; }
@@ -395,6 +395,10 @@ function versMono(T) {          // temps du fichier écouté -> temps du monolog
   let dec = 0; for (const [d, f, tot] of EN_COURS.coupes) { if (T < d) break; if (T < f) return null; dec = tot; }
   return T - dec;
 }
+function avantMusique(T) {      // pendant une musique : instant du monologue juste avant la coupure (le surlignement reste sur la dernière phrase dite)
+  for (const [d, f, , pos] of EN_COURS.coupes) if (T >= d && T < f) return pos - 0.06;
+  return null;
+}
 function depuisMono(t) {
   if (!EN_COURS || EN_COURS.k === "m") return t;
   let dec = 0; for (const [, , tot, pos] of EN_COURS.coupes) { if (pos > t) break; dec = tot; }
@@ -459,12 +463,12 @@ function majLecteur() {
   d.setAttribute("aria-label", rest ? "Temps restant. Toucher pour afficher la durée totale." : "Durée totale. Toucher pour afficher le temps restant.");
   $("#jouer").textContent = audio.paused ? "▶︎" : "❚❚";
   const st = EN_COURS.st; if (!st) return;
-  const t = versMono(Tv); let i = -1;
+  const t0 = versMono(Tv), t = t0 != null ? t0 : avantMusique(Tv); let i = -1;   // t0 = null pendant une musique
   if (t != null) { let lo = 0, hi = st.s.length - 1; while (lo <= hi) { const mi = (lo + hi) >> 1; if (st.s[mi][0] <= t + 0.05) { i = mi; lo = mi + 1; } else hi = mi - 1; } }
   if (i === EN_COURS.ligne) return;
   EN_COURS.ligne = i;
   const anc = document.querySelector("#st p.ici"); if (anc) anc.classList.remove("ici");
-  $("#musique").hidden = t != null;
+  $("#musique").hidden = t0 != null;
   const p = i >= 0 && $("#st").children[i + 1];
   if (p) { p.classList.add("ici"); if (tenu || forcerDefil || (Date.now() - defilementManuel > 6000 && !audio.paused)) centrer(p, tenu); }
 }
