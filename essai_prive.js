@@ -67,6 +67,15 @@ function wav(sec) { const n = 8000 * sec, b = Buffer.alloc(44 + n, 128); b.write
   await P.click('.lec-texte .drap[data-d="12"]'); await P.waitForTimeout(150);
   dit('second clic : signalement retiré', await P.evaluate(n => ETQ.err[n + ':12'].d === null, num));
   await P.click('.lec-texte .drap[data-d="31"]');
+  // 3 bis. musique dans un original : le surlignement reste sur la dernière phrase dite avant la musique (on simule un original : musique de 5 s après 10 s de monologue)
+  { const cur = () => P.evaluate(() => { const c = document.querySelector('.lec-texte .c.cur'); return c ? +c.dataset.i : -1; });
+    const va = async t => { await P.evaluate(t => { L.a.pause(); L.cour = -2; L.a.currentTime = t; }, t); await P.waitForTimeout(500); };
+    await P.evaluate(() => { L.src = 'o'; L.data.o = [[10, 5]]; });
+    await va(5);  dit('original, avant la musique : phrase 5', await cur() === 5);
+    await va(12); dit('pendant la musique : le surlignement reste sur la phrase 9', await cur() === 9);
+    await va(14.5); dit('fin de la musique : toujours la phrase 9', await cur() === 9);
+    await va(16); dit('après la musique : phrase 11', await cur() === 11);
+    await P.evaluate(() => { L.src = 'm'; L.data.o = []; L.cour = -2; }); }
   // 4. synchro (réponse simulée d'un autre appareil)
   let envoye = null;
   await P.route('https://darwin-iphone.vercel.app/**', r => { envoye = JSON.parse(r.request().postData()); r.fulfill({status: 200, contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: JSON.stringify({format: 'darwin-ecoutees', v: 2, e: envoye.e, prefere: Object.assign({}, envoye.prefere, {'188': {d: '2026-11-15', m: Date.now()}}), difficile: Object.assign({}, envoye.difficile, {'245': {d: '2026-11-15', m: Date.now()}}), qualite: envoye.qualite, err: Object.assign({}, envoye.err, {[num + ':3']: {d: '2026-11-15', m: Date.now(), t: 3}})})}); });

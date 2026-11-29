@@ -91,7 +91,7 @@ exclut `*.ndjson`, `*.mp3` et `essai/`.
   (`.lec-t1`, `lecT1()`, clé `darwin-lec-restant`) via `outils/ajouter_restant_prive.py`.
 - **Musique dans un original** (version 14) : `versMono` renvoie `null` pendant une musique ; `majLecteur` utilise alors `avantMusique(T)` (position du
   monologue au début de la coupure, moins 0,06 s) pour que le surlignement reste sur la dernière phrase dite avant la musique ; « ♪ musique » s'affiche
-  toujours (`t0 == null`). Essai : `essai_texte.js` section 7 (original 314 avec une musique de 5 s). **Site privé : à vérifier/corriger** (même défaut possible, Mac non joignable le 29 novembre).
+  toujours (`t0 == null`). Essai : `essai_texte.js` section 7 (original 314 avec une musique de 5 s). **Site privé** : même comportement via `lecVersMonoTexte` dans `prive_lecteur.js` (patch `outils/ajouter_musique_prive.py`, sauvegarde `.avant_musique`) ; essai `essai_prive.js` section 3 bis. Avant, le site privé surlignait déjà la phrase d'avant, sauf quand une phrase commençait exactement à la coupure (34 cas sur 1763).
 - **Bandeau et lecteur qui disparaissent (version 13, à confirmer sur iPhone)** : constaté le 28 novembre (captures) : en défilant, le bandeau (`header.barre`)
   et le lecteur (`#lecteur`), tous deux `position: sticky`, disparaissaient par moments alors que l'audio jouait. Non reproduit hors iPhone (WebKit
   n'est pas installé dans l'environnement d'essai, Chromium seul). iOS 26 a plusieurs bogues WebKit connus sur les éléments collés (disparition ou
