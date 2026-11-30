@@ -201,9 +201,19 @@ clé du projet, un décochage se propage) : `Darwin/site_construction/PLAN.md`, 
 ### À vérifier sur l'iPhone réel (retours de Rémi attendus)
 - connexion Vercel depuis l'icône de l'écran d'accueil (sinon : envisager de lever la protection, le site ne
   contenant que le catalogue et des résumés déjà publics) ;
-- commandes de l'écran verrouillé, et enchaînement d'une playlist écran verrouillé ;
+- commandes de l'écran verrouillé, et enchaînement d'une playlist écran verrouillé (voir la limite connue ci-dessous) ;
 - import d'un lot de 5 à 10 mp3 (mémoire et durée) ;
 - usage sans réseau.
+
+### Limite connue d'iOS : lecteur de l'écran verrouillé figé après une pause (30 novembre, constaté sur l'iPhone de Rémi)
+- Symptôme : écran verrouillé, le lecteur (pochette, titre, ±10 s, lecture) s'affiche mais ne répond plus. Il fonctionne pendant la lecture ou juste
+  après une pause ; après une pause un peu plus longue (30 s signalées, parfois 5 s), les boutons sont sans effet.
+- Cause : bogue d'iOS/WebKit connu pour les applications installées sur l'écran d'accueil (standalone), pas de l'app : voir les rapports WebKit 243258
+  et 243256, et le fil « iOS Audio Lockscreen Problem in PWA » du forum développeurs Apple. Les gestionnaires `mediaSession` de `index.html`
+  (lecture, pause, ±15/30 s, position) sont corrects ; la page ne reçoit plus les commandes.
+- Contournement : ouvrir l'app depuis son icône (premier plan), puis lecture ; le lecteur de l'écran verrouillé refonctionne ensuite.
+- Écartés faute de pouvoir les vérifier : ouvrir l'app dans Safari (stockage séparé, il faudrait tout réimporter) ; lecture silencieuse pour garder la
+  session active (bricolage, batterie). À reconsidérer si Apple corrige, ou si un essai sur l'iPhone réel est possible.
 
 ### Décalage après un saut en arrière (traité le 15 novembre ; à confirmer sur l'iPhone)
 Cause : certains mp3 sont en **VBR** (80–128 kbit/s, entête Xing). Un saut (`currentTime`) dans un VBR passe par la table Xing (résolution 1 %) :
