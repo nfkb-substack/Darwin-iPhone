@@ -43,7 +43,7 @@ exclut `*.ndjson`, `*.mp3` et `essai/`.
 - `site/index.html` : toute l'application (HTML, CSS, JS, ~38 Ko).
 - `site/sw.js` : service worker. La réserve répond d'abord (la page s'ouvre sans réseau, même si la connexion
   Vercel a expiré), une copie fraîche est demandée en arrière-plan et sert à l'ouverture suivante.
-  **Après toute modification de `site/`, augmenter `VERSION`** (actuellement `darwin-iphone-14`, à répercuter dans `VERSION_PAGE` de `site/index.html`). Les appels `/api/`
+  **Après toute modification de `site/`, augmenter `VERSION`** (actuellement `darwin-iphone-15`, à répercuter dans `VERSION_PAGE` de `site/index.html`). Les appels `/api/`
   ne passent jamais par la réserve.
 - `site/catalogue.json` : 612 diffusions (n°, date, titre, première diffusion, lien Radio France, résumé de la fiche).
 - `site/api/ecoutees.js` + `_fusion.js`, `site/package.json` : service de l'historique d'écoute (voir plus bas).
@@ -89,6 +89,12 @@ exclut `*.ndjson`, `*.mp3` et `essai/`.
 - **Temps de droite du lecteur** (`#dur`, version 11) : bouton ; un appui bascule entre la durée totale (« 1:23:45 ») et le temps restant
   (« −12:34 », en temps du fichier, indépendant de la vitesse). Choix retenu (`mem` clé `tpsRest`). Même chose sur le site privé
   (`.lec-t1`, `lecT1()`, clé `darwin-lec-restant`) via `outils/ajouter_restant_prive.py`.
+- **Playlists automatiques « Préférés ★ » et « Thèmes difficiles ◆ »** (version 15) : `LISTES_AUTO` (ids `@prefere`, `@difficile`) et `etqListes()` ajoutent
+  dans `LISTES` (en mémoire seulement, jamais écrites dans la base `pl`) deux listes qui reprennent toutes les émissions dont la case « Préféré » /
+  « Thème difficile » est cochée, par ordre de numéro, y compris celles qui ne sont plus (ou n'ont jamais été) sur l'iPhone : grisées « absente de
+  l'iPhone » et sautées à la lecture, comme dans toute playlist. Reconstruites à chaque `chargerEtat()`, `etqPoser()` et `etqMeler()` (donc après une
+  synchronisation ou un import). Affichées en tête de la page Playlists, sans bouton « Retirer ». Essai : `essai_playlist_auto.js`.
+  Site privé : pas de liste équivalente (le catalogue a le filtre « préférés / difficiles » et peut en faire une playlist .m3u8).
 - **Musique dans un original** (version 14) : `versMono` renvoie `null` pendant une musique ; `majLecteur` utilise alors `avantMusique(T)` (position du
   monologue au début de la coupure, moins 0,06 s) pour que le surlignement reste sur la dernière phrase dite avant la musique ; « ♪ musique » s'affiche
   toujours (`t0 == null`). Essai : `essai_texte.js` section 7 (original 314 avec une musique de 5 s). **Site privé** : même comportement via `lecVersMonoTexte` dans `prive_lecteur.js` (patch `outils/ajouter_musique_prive.py`, sauvegarde `.avant_musique`) ; essai `essai_prive.js` section 3 bis. Avant, le site privé surlignait déjà la phrase d'avant, sauf quand une phrase commençait exactement à la coupure (34 cas sur 1763).

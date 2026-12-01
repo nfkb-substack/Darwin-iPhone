@@ -128,6 +128,7 @@ async function chargerEtat() {
   const t = bd.transaction(["meta", "st", "pl"]);
   const [cles, vals, st, pc, pv] = await Promise.all([req(t.objectStore("meta").getAllKeys()), req(t.objectStore("meta").getAll()), req(t.objectStore("st").getAllKeys()), req(t.objectStore("pl").getAllKeys()), req(t.objectStore("pl").getAll())]);
   META = new Map(cles.map((k, i) => [k, vals[i]])); ST = new Set(st); LISTES = new Map(pc.map((k, i) => [k, pv[i]]));
+  etqListes();
 }
 const a = (n, k) => META.has(k + ":" + n);
 
@@ -242,7 +243,7 @@ async function importer(fichiers) {
 }
 
 /* ---------- version de l'application ---------- */
-const VERSION_PAGE = 14;   // = numéro de VERSION dans sw.js
+const VERSION_PAGE = 15;   // = numéro de VERSION dans sw.js
 async function majApp() {   // dit pourquoi une mise à jour n'arrive pas (le plus souvent : connexion Vercel expirée)
   const etat = $("#verEtat"); etat.textContent = "Vérification…";
   if (navigator.onLine === false) { etat.textContent = "Pas de réseau."; return; }
@@ -326,9 +327,20 @@ const ETQ = {};
 const etqSauver = () => mem.set("darwin-etiq1", ETQ);
 const etqDate = (sec, c) => ETQ[sec][c] && ETQ[sec][c].d || null;
 const etqNb = sec => Object.values(ETQ[sec]).filter(x => x.d).length;
+// Deux playlists permanentes, jamais enregistrées : elles suivent les cases « Préféré » et « Thème difficile » des fiches (et leur synchronisation),
+// y compris pour les émissions qui ne sont plus sur l'iPhone (elles restent dans la liste, grisées, et sont sautées à la lecture).
+const LISTES_AUTO = {"@prefere": ["prefere", "Préférés ★"], "@difficile": ["difficile", "Thèmes difficiles ◆"]};
+function etqListes() {
+  const c = mem.get("ctx", null), nCourant = c && LISTES_AUTO[c.id] && LISTES.has(c.id) && LISTES.get(c.id).items[c.i] ? LISTES.get(c.id).items[c.i].n : null;
+  for (const [id, [sec, titre]] of Object.entries(LISTES_AUTO)) {
+    const ns = Object.keys(ETQ[sec]).filter(n => etqDate(sec, n)).map(Number).sort((x, y) => x - y);
+    LISTES.set(id, {titre, auto: true, items: ns.map(n => ({n, k: a(n, "m") ? "m" : a(n, "o") ? "o" : "m", lib: ""}))});
+  }
+  if (nCourant != null) { const i = LISTES.get(c.id).items.findIndex(it => it.n === nCourant); if (i >= 0 && i !== c.i) mem.set("ctx", {id: c.id, i}); }   // la lecture en cours garde sa place si la liste change
+}
 function etqPoser(sec, c, oui, t) {
   if (!!etqDate(sec, c) === !!oui) return;
-  ETQ[sec][c] = {d: oui ? ecoJour() : null, m: Date.now(), ...(t != null ? {t} : {})}; etqSauver(); ecoRafraichir(); synchroBientot();
+  ETQ[sec][c] = {d: oui ? ecoJour() : null, m: Date.now(), ...(t != null ? {t} : {})}; etqSauver(); etqListes(); ecoRafraichir(); synchroBientot();
 }
 function etqMeler(j) {   // fusionne les sections d'un document reçu (service ou fichier) ; rend le nombre de changements
   let k = 0;
@@ -336,7 +348,7 @@ function etqMeler(j) {   // fusionne les sections d'un document reçu (service o
     const a = ETQ[sec][c], v = ecoFusion(a, x);
     if (!a || v.d !== a.d || v.m !== a.m) { if (!a || v.d !== a.d) k++; ETQ[sec][c] = v; }
   }
-  etqSauver(); return k;
+  etqSauver(); etqListes(); return k;
 }
 const etqPhrase = () => { const p = etqNb("prefere"), d = etqNb("difficile"), q = etqNb("qualite"), e = etqNb("err"); return `${p} préféré${p > 1 ? "s" : ""}, ${d} difficile${d > 1 ? "s" : ""}, ${q} à mauvaise qualité audio, ${e} phrase${e > 1 ? "s" : ""} signalée${e > 1 ? "s" : ""}.`; };
 let dessinerListe = null;
@@ -499,10 +511,10 @@ function allerDansListe(id, i, lancer) { const pl = LISTES.get(id), it = pl && p
 audio.addEventListener("ended", () => { if (!EN_COURS) return; const c = contexte(EN_COURS.n); if (!c) return; const j = voisinListe(c, 1); if (j >= 0) allerDansListe(c.id, j, true); });
 function vueListes() {
   $("#titre").textContent = "Playlists"; $("#retour").hidden = false; $("#versGestion").hidden = false;
-  const l = [...LISTES].sort((x, y) => x[1].titre.localeCompare(y[1].titre, "fr"));
+  const l = [...LISTES].sort((x, y) => !!y[1].auto - !!x[1].auto || (x[1].auto ? x[0] < y[0] ? 1 : -1 : x[1].titre.localeCompare(y[1].titre, "fr")));   // les deux listes automatiques d'abord
   $("#vue").innerHTML = `<p>Les playlists <b>.m3u8</b> créées par l'index Darwin (trajet, thème, saison…) s'importent ici. Les émissions s'enchaînent dans l'ordre ; celles qui ne sont pas sur l'iPhone sont sautées.</p>
     <p><button class="btn plein" id="importer">Importer une playlist…</button></p><div id="import"></div>
-    <ul class="liste">${l.map(([id, pl]) => { const ok = pl.items.filter(dispo).length; return `<li><a href="#l${encodeURIComponent(id)}"><div class="t">${esc(pl.titre)}</div><div class="s">${pl.items.length} émission${pl.items.length > 1 ? "s" : ""} · ${ok === pl.items.length ? "toutes sur l'iPhone" : ok + " sur l'iPhone"}</div></a></li>`; }).join("") || `<li class="doux" style="padding:12px 0">Aucune playlist pour l'instant.</li>`}</ul>`;
+    <ul class="liste">${l.map(([id, pl]) => { const ok = pl.items.filter(dispo).length; return `<li><a href="#l${encodeURIComponent(id)}"><div class="t">${esc(pl.titre)}</div><div class="s">${pl.auto ? "automatique · " : ""}${pl.items.length} émission${pl.items.length > 1 ? "s" : ""}${pl.items.length ? " · " + (ok === pl.items.length ? "toutes sur l'iPhone" : ok + " sur l'iPhone") : ""}</div></a></li>`; }).join("") || `<li class="doux" style="padding:12px 0">Aucune playlist pour l'instant.</li>`}</ul>`;
   $("#importer").onclick = () => $("#choix").click();
 }
 function vuePlaylist(id) {
@@ -513,13 +525,14 @@ function vuePlaylist(id) {
   const premier = ok.findIndex(Boolean), manquants = pl.items.filter((it, i) => !ok[i]);
   $("#vue").innerHTML = `<div class="doux"><a class="lien" href="#listes">Playlists</a></div><h2>${esc(pl.titre)}</h2>
     <p class="doux">${pl.items.length} émission${pl.items.length > 1 ? "s" : ""}, dont ${nb} sur l'iPhone.</p>
-    ${nb ? `<p><button class="btn plein" id="lirePl">▶︎ ${ici >= 0 && ok[ici] ? "Reprendre" : "Lire la playlist"}</button></p>` : `<div class="message">Aucune émission de cette playlist n'est sur l'iPhone. <a href="#fichiers">Importer des émissions</a></div>`}
+    ${pl.auto ? `<p class="doux">Liste automatique : elle suit les cases « ${id === "@prefere" ? "Préféré" : "Thème difficile"} » des fiches, y compris pour les émissions qui ne sont plus sur l'iPhone (grisées, sautées à la lecture).</p>` : ""}
+    ${nb ? `<p><button class="btn plein" id="lirePl">▶︎ ${ici >= 0 && ok[ici] ? "Reprendre" : "Lire la playlist"}</button></p>` : pl.items.length ? `<div class="message">Aucune émission de cette playlist n'est sur l'iPhone. <a href="#fichiers">Importer des émissions</a></div>` : `<div class="message">Aucune émission n'est encore marquée.</div>`}
     ${nb && manquants.length ? `<div class="message">${manquants.length} émission${manquants.length > 1 ? "s ne sont pas" : " n'est pas"} sur l'iPhone (n° ${manquants.map(it => it.n).join(", ")}) : ${manquants.length > 1 ? "elles seront sautées" : "elle sera sautée"}.</div>` : ""}
     <ul class="liste">${pl.items.map((it, i) => { const e = PAR_N.get(it.n) || {t: it.lib || "Émission n° " + it.n, d: ""}; return `<li><a href="#e${it.n}${ok[i] || it.k}" data-i="${i}" style="${ok[i] ? "" : "opacity:.5"}"><div class="t">${i === ici ? "▸ " : ""}${esc(e.t)}</div><div class="s">${i + 1}. n° ${it.n}${e.d ? " · " + dateFr(e.d) : ""} · ${ok[i] ? NOM[ok[i]].toLowerCase() + (ok[i] !== it.k ? " (à la place de la version « " + NOM[it.k].toLowerCase() + " »)" : "") : "absente de l'iPhone"}</div></a></li>`; }).join("")}</ul>
-    <h3>Ménage</h3><p><button class="btn danger" id="supprPl">Retirer cette playlist</button> <span class="doux">Les fichiers audio ne sont pas supprimés.</span></p>`;
+    ${pl.auto ? "" : `<h3>Ménage</h3><p><button class="btn danger" id="supprPl">Retirer cette playlist</button> <span class="doux">Les fichiers audio ne sont pas supprimés.</span></p>`}`;
   if ($("#lirePl")) $("#lirePl").onclick = () => allerDansListe(id, ici >= 0 && ok[ici] ? ici : premier, true);
   document.querySelectorAll("#vue ul.liste a[data-i]").forEach(x => x.onclick = ev => { ev.preventDefault(); allerDansListe(id, +x.dataset.i, !!ok[+x.dataset.i]); });
-  $("#supprPl").onclick = async () => { if (!confirm("Retirer cette playlist ?")) return; await ecrire({pl: [[id]]}); if (c && c.id === id) mem.set("ctx", null); await chargerEtat(); location.hash = "#listes"; };
+  if ($("#supprPl")) $("#supprPl").onclick = async () => { if (!confirm("Retirer cette playlist ?")) return; await ecrire({pl: [[id]]}); if (c && c.id === id) mem.set("ctx", null); await chargerEtat(); location.hash = "#listes"; };
 }
 
 /* ---------- vues ---------- */
